@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Facility & Maintenance Monitoring Dashboard</title>
+<style>
+  :root{ --bg:#f4f6fb; --card:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0;
+         --green:#22c55e; --red:#ef4444; --gray:#9ca3af; --blue:#3b82f6; --yellow:#f59e0b; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1100px;margin:20px auto;padding:0 14px}
+  .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .title{font-size:20px;font-weight:600;color:#0f172a}
+  .subtitle{font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  h2{font-size:16px;margin:0 0 12px;color:#0f172a}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  label{font-size:11px;color:var(--muted);display:block;margin-bottom:6px}
+  input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:#fff;font:inherit}
+  textarea{min-height:56px;resize:vertical}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{padding:9px 12px;border:1px solid var(--border);background:#fff;border-radius:12px;cursor:pointer;font:inherit}
+  .primary{background:#2563eb;color:#fff;border-color:#2563eb}
+  .danger{background:#ef4444;color:#fff;border-color:#ef4444}
+  .pill{border-radius:999px}
+  .status-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:12px;border:1px solid var(--border)}
+  .s-normal{background:#ecfdf5;color:#065f46;border-color:#a7f3d0}
+  .s-breakdown{background:#fee2e2;color:#7f1d1d;border-color:#fecaca}
+  .s-idle{background:#f1f5f9;color:#334155;border-color:#e2e8f0}
+  .s-maintenance{background:#dbeafe;color:#1e3a8a;border-color:#bfdbfe}
+  .s-caution{background:#fef3c7;color:#92400e;border-color:#fde68a}
+
+  .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .toolbar .status-chip{margin-right:4px}
+  .toolbar input[type="file"]{margin-left:10px}
+  .toolbar button{margin-left:4px}
+  .toolbar .spacer{margin-left:auto;display:inline-flex;align-items:center;gap:6px}
+
+  /* Map: inner layer transforms; pins stick to image */
+  .map{height:360px;border:1px dashed var(--border);border-radius:12px;background:#f8fafc;position:relative;overflow:hidden}
+  .map-inner{position:absolute;top:0;left:0;transform-origin:top left;}
+  #floorImg{display:block;max-width:100%;height:auto}
+  .click-tip{position:absolute;right:8px;bottom:8px;font-size:11px;color:var(--muted)}
+
+  /* pins */
+  .pin{position:absolute;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 2px #fff;}
+  .pin.normal{background:var(--green)}
+  .pin.breakdown{background:var(--red)}
+  .pin.idle{background:var(--gray)}
+  .pin.maintenance{background:var(--blue)}
+  .pin.caution{background:var(--yellow)}
+  .pin-label{position:absolute;transform:translate(-50%, -120%);background:#fff;color:#0f172a;border:1px solid var(--border);padding:2px 6px;border-radius:8px;font-size:11px;white-space:nowrap}
+
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:9px;border-bottom:1px solid var(--border);text-align:left;font-size:13px}
+  th{background:#f1f5f9;color:#334155}
+  .actions button{padding:6px 10px;font-size:12px}
+  .filter-row select{width:auto}
+  .hidden{display:none}
+
+  .tech-card{background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:10px;margin-top:10px}
+  .tech-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .tech-pill{padding:6px 10px;border:1px solid var(--border);border-radius:999px;background:#fff;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <div class="title">Facility & Maintenance Monitoring Dashboard</div>
+      <div class="subtitle">Live machine status, floorplan pins, and technician assignments</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Add / Edit Machine</h2>
+    <div class="grid">
+      <div>
+        <label>Machine name</label>
+        <input id="mName" placeholder="e.g., Bucking Machine" />
+      </div>
+      <div>
+        <label>Status</label>
+        <select id="mStatus">
+          <option value="normal">Normal</option>
+          <option value="breakdown">Breakdown</option>
+          <option value="idle">Idle</option>
+          <option value="maintenance">Maintenance</option>
+          <option value="caution">Running with Caution</option>
+        </select>
+      </div>
+      <div>
+        <label>Location (optional)</label>
+        <input id="mLocation" placeholder="e.g., Bay A" />
+      </div>
+      <div>
+        <label>Problem / Remarks</label>
+        <textarea id="mRemarks" placeholder="Short notes…"></textarea>
+      </div>
+      <div>
+        <label>Machine type</label>
+        <input id="mType" placeholder="e.g., Hydraulic" />
+      </div>
+      <div>
+        <label>Maintenance technician</label>
+        <div class="row">
+          <select id="mTech"></select>
+          <button id="manageTech" class="pill">Manage</button>
+        </div>
+      </div>
+      <div>
+        <label>Map X (image px)</label>
+        <input id="mX" type="number" placeholder="Click the map to set" />
+      </div>
+      <div>
+        <label>Map Y (image px)</label>
+        <input id="mY" type="number" placeholder="Click the map to set" />
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary pill" id="addBtn">+ Add / Update</button>
+      <button class="danger pill" id="clearBtn">Clear all machines</button>
+      <button class="pill" id="csvBtn">Download CSV</button>
+      <button class="pill" id="backupBtn">Download Backup (JSON)</button>
+      <label class="pill" for="restoreFile">Restore Backup</label>
+      <input id="restoreFile" type="file" accept="application/json" class="hidden" />
+    </div>
+
+    <div id="techManager" class="tech-card hidden">
+      <div class="row" style="align-items:center">
+        <strong style="font-size:13px">Technicians</strong>
+        <input id="newTech" placeholder="Add technician name" style="flex:1" />
+        <button id="addTech" class="pill">Add</button>
+        <button id="removeTech" class="danger pill">Remove selected</button>
+        <button id="closeTech" class="pill">Close</button>
+      </div>
+      <div id="techList" class="tech-list"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Location Map (Floorplan)</h2>
+    <div class="toolbar">
+      <span class="status-chip s-normal">Normal</span>
+      <span class="status-chip s-breakdown">Breakdown</span>
+      <span class="status-chip s-idle">Idle</span>
+      <span class="status-chip s-maintenance">Maintenance</span>
+      <span class="status-chip s-caution">Running with Caution</span>
+
+      <span class="spacer pill">Zoom:
+        <button id="zoomOut">-</button>
+        <button id="zoomIn">+</button>
+        <button id="zoomReset">Reset</button>
+      </span>
+
+      <input id="floorplanFile" type="file" accept="image/*" />
+      <button id="removePlan" class="pill">Remove floorplan</button>
+    </div>
+    <div id="map" class="map">
+      <div id="mapInner" class="map-inner">
+        <img id="floorImg" alt="Floorplan" />
+      </div>
+      <div class="click-tip">Tip: Hold <b>Shift</b> and drag to pan. Click to set X/Y.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Machines</h2>
+    <div class="row filter-row" style="margin-bottom:6px">
+      <label>Status:
+        <select id="filterStatus" class="pill">
+          <option value="all">All</option>
+          <option value="normal">Normal</option>
+          <option value="breakdown">Breakdown</option>
+          <option value="idle">Idle</option>
+          <option value="maintenance">Maintenance</option>
+          <option value="caution">Running with Caution</option>
+        </select>
+      </label>
+      <label>Technician:
+        <select id="filterTech" class="pill"><option value="all">All</option></select>
+      </label>
+      <input id="searchTxt" class="pill" placeholder="Search name / location / type…" style="flex:1" />
+    </div>
+    <table id="tbl">
+      <thead>
+        <tr>
+          <th>Machine</th><th>Location</th><th>Type</th><th>Status</th>
+          <th>Remarks</th><th>Technician</th><th>X</th><th>Y</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const LS_KEY = 'machines.v1';
+const TECH_KEY = 'technicians.v1';
+let machines = JSON.parse(localStorage.getItem(LS_KEY)||'[]');
+let technicians = JSON.parse(localStorage.getItem(TECH_KEY)||'["— Select technician —","Ali","Omar","Nage","Meshari"]');
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(machines)); }
+function saveTech(){ localStorage.setItem(TECH_KEY, JSON.stringify(technicians)); }
+const el = id => document.getElementById(id);
+const mName=el('mName'), mStatus=el('mStatus'), mLocation=el('mLocation'),
+      mRemarks=el('mRemarks'), mType=el('mType'), mTech=el('mTech'),
+      mX=el('mX'), mY=el('mY'), tbl=el('tbl').querySelector('tbody');
+
+/* ---------- Technician manager ---------- */
+function initTech(){
+  mTech.innerHTML=''; technicians.forEach(t=>{ const o=document.createElement('option'); o.value=t; o.textContent=t; mTech.appendChild(o); });
+  const fTech=el('filterTech'); fTech.innerHTML=''; ['all',...technicians].forEach(t=>{ const o=document.createElement('option'); o.value=t; o.textContent=(t==='all'?'All':t); fTech.appendChild(o); });
+  const list=el('techList'); list.innerHTML=''; technicians.forEach(t=>{ const s=document.createElement('span'); s.className='tech-pill'; s.textContent=t; list.appendChild(s); });
+}
+const techManager=el('techManager');
+el('manageTech').onclick=()=>{ techManager.classList.toggle('hidden'); };
+el('closeTech').onclick=()=>{ techManager.classList.add('hidden'); };
+el('addTech').onclick=()=>{ const name=el('newTech').value.trim(); if(!name){ alert('Enter a technician name'); return; } if(technicians.includes(name)){ alert('Technician already exists'); return; } technicians.push(name); saveTech(); el('newTech').value=''; initTech(); };
+el('removeTech').onclick=()=>{ const sel=mTech.value; const idx=technicians.indexOf(sel); if(idx<=0){ alert('Select a technician to remove'); return; } if(!confirm(`Remove technician: ${sel}?`)) return; technicians.splice(idx,1); saveTech(); initTech(); };
+
+/* ---------- Status chips ---------- */
+function statusChip(s){ const map={normal:['Normal','s-normal'],breakdown:['Breakdown','s-breakdown'],idle:['Idle','s-idle'],maintenance:['Maintenance','s-maintenance'],caution:['Running with Caution','s-caution']}; const [label,cls]=map[s]||['Unknown','']; return `<span class=\"status-chip ${cls}\">${label}</span>`; }
+
+/* ---------- Table render ---------- */
+function render(){ const q=el('searchTxt').value.trim().toLowerCase(); const fs=el('filterStatus').value; const ft=el('filterTech').value; tbl.innerHTML=''; machines.filter(m=>fs==='all'||m.status===fs).filter(m=>ft==='all'||m.tech===ft).filter(m=>{ const s=`${m.name} ${m.location||''} ${m.type||''}`.toLowerCase(); return s.includes(q); }).forEach((m,i)=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${m.name}</td><td>${m.location||''}</td><td>${m.type||''}</td><td>${statusChip(m.status)}</td><td>${m.remarks||''}</td><td>${m.tech||''}</td><td>${m.x??''}</td><td>${m.y??''}</td><td class=\"actions\"><button onclick=\"edit(${i})\" class=\"pill\">Edit</button><button onclick=\"del(${i})\" class=\"danger pill\">Delete</button></td>`; tbl.appendChild(tr); }); drawPins(); }
+
+function edit(i){ const m=machines[i]; mName.value=m.name; mStatus.value=m.status; mLocation.value=m.location||''; mRemarks.value=m.remarks||''; mType.value=m.type||''; mTech.value=m.tech||technicians[0]; mX.value=m.x||''; mY.value=m.y||''; mName.dataset.editIndex=i; window.scrollTo({top:0,behavior:'smooth'}); }
+function del(i){ if(!confirm('Delete this machine?')) return; machines.splice(i,1); save(); render(); }
+
+/* ---------- Add / update ---------- */
+el('addBtn').onclick=()=>{ const obj={ name:mName.value.trim(), status:mStatus.value, location:mLocation.value.trim(), remarks:mRemarks.value.trim(), type:mType.value.trim(), tech:mTech.value, x:mX.value?Number(mX.value):null, y:mY.value?Number(mY.value):null }; if(!obj.name){ alert('Machine name is required'); return; } const idx=mName.dataset.editIndex; if(idx!==undefined&&idx!==''){ machines[Number(idx)]=obj; delete mName.dataset.editIndex; } else { machines.push(obj); } save(); render(); [mName,mLocation,mRemarks,mType,mX,mY].forEach(i=>i.value=''); };
+el('clearBtn').onclick=()=>{ if(!confirm('Clear ALL machines?')) return; machines=[]; save(); render(); };
+
+/* ---------- CSV / Backup ---------- */
+function dl(filename,content,type='text/plain'){ const blob=new Blob([content],{type}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click(); URL.revokeObjectURL(a.href); }
+el('csvBtn').onclick=()=>{ const header=['Machine','Location','Type','Status','Remarks','Technician','X','Y']; const rows=machines.map(m=>[m.name,m.location||'',m.type||'',m.status,m.remarks||'',m.tech||'',m.x??'',m.y??'']); const csv=[header,...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'); dl('machines.csv',csv,'text/csv'); };
+el('backupBtn').onclick=()=>{ dl('machines_backup.json', JSON.stringify({machines,technicians},null,2),'application/json'); };
+el('restoreFile').onchange=e=>{ const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ try{ const data=JSON.parse(reader.result); if(Array.isArray(data.machines)) machines=data.machines; if(Array.isArray(data.technicians)) technicians=data.technicians; save(); saveTech(); initTech(); render(); }catch(err){ alert('Invalid backup JSON'); } }; reader.readAsText(file); };
+['filterStatus','filterTech','searchTxt'].forEach(id=>{ el(id).addEventListener('input',render); });
+
+/* ---------- Map / pins that stick on zoom/pan ---------- */
+const map=el('map'); const mapInner=el('mapInner'); const floorImg=el('floorImg');
+let zoom=1, pan={x:0,y:0}, isPanning=false, start={x:0,y:0};
+
+function layoutImage(){
+  const mapRect=map.getBoundingClientRect();
+  const maxW=mapRect.width, maxH=mapRect.height;
+  if(!floorImg.naturalWidth) return;
+  const imgW=floorImg.naturalWidth, imgH=floorImg.naturalHeight;
+  const scale = Math.min(maxW/imgW, maxH/imgH);
+  const dispW = imgW*scale, dispH = imgH*scale;
+  mapInner.style.width = dispW + 'px';
+  mapInner.style.height = dispH + 'px';
+  floorImg.style.width = dispW + 'px';
+  floorImg.style.height = dispH + 'px';
+  floorImg.style.objectFit = 'fill';
+}
+
+function updateTransform(){ mapInner.style.transform = `translate(${pan.x}px,${pan.y}px) scale(${zoom})`; }
+
+function drawPins(){
+  Array.from(mapInner.querySelectorAll('.pin, .pin-label')).forEach(p=>p.remove());
+  if(!floorImg.src) return;
+  const imgW=floorImg.naturalWidth, imgH=floorImg.naturalHeight;
+  const dispW=parseFloat(mapInner.style.width), dispH=parseFloat(mapInner.style.height);
+  const sx=dispW/imgW, sy=dispH/imgH;
+  machines.filter(m=>Number.isFinite(m.x)&&Number.isFinite(m.y)).forEach(m=>{
+    const px = m.x * sx; const py = m.y * sy;
+    const pin=document.createElement('div'); pin.className='pin '+(m.status||''); pin.style.left=px+'px'; pin.style.top=py+'px'; mapInner.appendChild(pin);
+    const lbl=document.createElement('div'); lbl.className='pin-label'; lbl.textContent=m.name; lbl.style.left=px+'px'; lbl.style.top=py+'px'; mapInner.appendChild(lbl);
+  });
+}
+
+map.addEventListener('click',(e)=>{
+  if(!floorImg.src) return;
+  const innerRect=mapInner.getBoundingClientRect();
+  const mx=e.clientX - innerRect.left; const my=e.clientY - innerRect.top;
+  const ix = mx / zoom; const iy = my / zoom;
+  const imgW=floorImg.naturalWidth, imgH=floorImg.naturalHeight;
+  const dispW=parseFloat(mapInner.style.width), dispH=parseFloat(mapInner.style.height);
+  const sx=dispW/imgW, sy=dispH/imgH;
+  const x=Math.round(ix / sx); const y=Math.round(iy / sy);
+  if(x>=0&&y>=0){ mX.value=x; mY.value=y; }
+});
+
+map.addEventListener('mousedown',(e)=>{ if(!e.shiftKey) return; isPanning=true; start={x:e.clientX-pan.x,y:e.clientY-pan.y}; });
+window.addEventListener('mousemove',(e)=>{ if(!isPanning) return; pan.x=e.clientX-start.x; pan.y=e.clientY-start.y; updateTransform(); });
+window.addEventListener('mouseup',()=>isPanning=false);
+el('zoomIn').onclick=()=>{ zoom=Math.min(4,zoom+0.1); updateTransform(); };
+el('zoomOut').onclick=()=>{ zoom=Math.max(0.5,zoom-0.1); updateTransform(); };
+el('zoomReset').onclick=()=>{ zoom=1; pan={x:0,y:0}; updateTransform(); };
+
+el('floorplanFile').onchange=e=>{ const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ floorImg.src=reader.result; floorImg.onload=()=>{ layoutImage(); updateTransform(); drawPins(); }; }; reader.readAsDataURL(file); };
+el('removePlan').onclick=()=>{ floorImg.src=''; mapInner.style.width='0px'; mapInner.style.height='0px'; Array.from(mapInner.querySelectorAll('.pin, .pin-label')).forEach(p=>p.remove()); };
+
+initTech(); render();
+</script>
+</body>
+</html>
